@@ -3,7 +3,7 @@ name: Google Apps Script to GitHub
 
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "*/2 * * * *"
 
   workflow_dispatch:
 
