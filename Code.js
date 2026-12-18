@@ -2,7 +2,7 @@
  * ============================================================
  *  SOCIETY QR CODE MEMBER LOOKUP - WITH LOGIN
  * ============================================================
- *  FLOW:
+ *  FLOW: Ashish
  *   Scan QR -> /exec?id=PTS-1001 -> Login Page -> Login Success
  *   -> Dashboard shows Name, Phone, Vehicle No, Flat No
  *
