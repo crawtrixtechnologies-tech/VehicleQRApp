@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: linear-gradient(135deg, #1e3c72, #2a5298);
+      min-height: 100vh;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .card {
+      background: #fff;
+      border-radius: 14px;
+      padding: 32px 28px;
+      width: 100%;
+      max-width: 380px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.25);
+    }
+    .card h2 {
+      text-align: center;
+      margin-top: 0;
+      color: #1e3c72;
+    }
+    .subtitle {
+      text-align: center;
+      color: #666;
+      font-size: 13px;
+      margin-bottom: 24px;
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: #333;
+      margin: 14px 0 6px;
+    }
+    input[type=text], input[type=password] {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      font-size: 15px;
+    }
+    input[type=text]:focus, input[type=password]:focus {
+      outline: none;
+      border-color: #2a5298;
+    }
+    button {
+      width: 100%;
+      margin-top: 22px;
+      padding: 12px;
+      background: #2a5298;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    button:hover { background: #1e3c72; }
+    button:disabled { background: #99a; cursor: not-allowed; }
+
+    .error {
+      color: #c0392b;
+      font-size: 13px;
+      text-align: center;
+      margin-top: 12px;
+      min-height: 18px;
+    }
+
+    /* Dashboard */
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 12px 0;
+      border-bottom: 1px solid #eee;
+      font-size: 15px;
+    }
+    .info-row:last-child { border-bottom: none; }
+    .info-label { color: #666; font-weight: 600; }
+    .info-value { color: #111; text-align: right; }
+    .check { color: #27ae60; margin-right: 6px; }
+    .qr-id {
+      text-align: center;
+      color: #888;
+      font-size: 12px;
+      margin-bottom: 18px;
+      word-break: break-all;
+    }
+    .not-found {
+      text-align: center;
+      color: #c0392b;
+      font-weight: 600;
+      padding: 20px 0;
+    }
+    #dashboardView { display: none; }
+    .spinner {
+      text-align: center;
+      color: #666;
+      font-size: 14px;
+      padding: 20px 0;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- LOGIN VIEW -->
+  <div class="card" id="loginView">
+    <h2>🔐 Society Login</h2>
+    <div class="subtitle">Enter your credentials to verify member details</div>
+
+    <label for="userId">User ID</label>
+    <input type="text" id="userId" placeholder="Enter User ID" autocomplete="username">
+
+    <label for="password">Password</label>
+    <input type="password" id="password" placeholder="Enter Password" autocomplete="current-password">
+
+    <button id="loginBtn" onclick="doLogin()">Login</button>
+    <div class="error" id="loginError"></div>
+  </div>
+
+  <!-- DASHBOARD VIEW -->
+  <div class="card" id="dashboardView">
+    <h2>✅ Member Details</h2>
+    <div class="qr-id">QR ID: <span id="qrIdDisplay"></span></div>
+    <div id="dashboardContent">
+      <div class="spinner">Loading member data...</div>
+    </div>
+  </div>
+
+  <script>
+    // ID scanned from QR code, injected by the server (doGet -> template.qrId)
+    const QR_ID = "<?= qrId ?>";
+
+    function doLogin() {
+      const userId = document.getElementById('userId').value.trim();
+      const password = document.getElementById('password').value.trim();
+      const errorEl = document.getElementById('loginError');
+      const btn = document.getElementById('loginBtn');
+
+      errorEl.textContent = '';
+
+      if (!userId || !password) {
+        errorEl.textContent = 'Please enter both User ID and Password.';
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Checking...';
+
+      google.script.run
+        .withSuccessHandler(function (result) {
+          btn.disabled = false;
+          btn.textContent = 'Login';
+
+          if (result.success) {
+            showDashboard();
+          } else {
+            errorEl.textContent = result.message || 'Login failed.';
+          }
+        })
+        .withFailureHandler(function (err) {
+          btn.disabled = false;
+          btn.textContent = 'Login';
+          errorEl.textContent = 'Error: ' + err.message;
+        })
+        .checkLogin(userId, password);
+    }
+
+    // Allow Enter key to submit
+    document.getElementById('password').addEventListener('keyup', function (e) {
+      if (e.key === 'Enter') doLogin();
+    });
+
+    function showDashboard() {
+      document.getElementById('loginView').style.display = 'none';
+      document.getElementById('dashboardView').style.display = 'block';
+      document.getElementById('qrIdDisplay').textContent = QR_ID || '(none provided)';
+
+      if (!QR_ID) {
+        document.getElementById('dashboardContent').innerHTML =
+          '<div class="not-found">No QR ID was provided in the link.</div>';
+        return;
+      }
+
+      google.script.run
+        .withSuccessHandler(renderMember)
+        .withFailureHandler(function (err) {
+          document.getElementById('dashboardContent').innerHTML =
+            '<div class="not-found">Error: ' + err.message + '</div>';
+        })
+        .getMemberById(QR_ID);
+    }
+
+    function renderMember(data) {
+      const container = document.getElementById('dashboardContent');
+
+      if (!data.found) {
+        container.innerHTML = '<div class="not-found">' + (data.message || 'Record not found.') + '</div>';
+        return;
+      }
+
+      container.innerHTML =
+        '<div class="info-row"><span class="info-label"><span class="check">✔</span>Name</span>' +
+          '<span class="info-value">' + escapeHtml(data.name) + '</span></div>' +
+        '<div class="info-row"><span class="info-label"><span class="check">✔</span>Phone</span>' +
+          '<span class="info-value">' + escapeHtml(data.phone) + '</span></div>' +
+        '<div class="info-row"><span class="info-label"><span class="check">✔</span>Vehicle No</span>' +
+          '<span class="info-value">' + escapeHtml(data.vehicle) + '</span></div>' +
+        '<div class="info-row"><span class="info-label"><span class="check">✔</span>Flat No</span>' +
+          '<span class="info-value">' + escapeHtml(data.flat) + '</span></div>';
+    }
+
+    function escapeHtml(str) {
+      if (str === undefined || str === null) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+  </script>
+
+</body>
+</html>
