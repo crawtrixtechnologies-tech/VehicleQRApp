@@ -1,5 +1,5 @@
 
-name: Google Apps Script to GitHub
+name: Sync Google Apps Script to GitHub
 
 on:
   schedule:
@@ -11,7 +11,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: vehicleqrapp-sync
+  group: appscript-to-github-sync
   cancel-in-progress: false
 
 jobs:
@@ -19,38 +19,57 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      # Step 1: Checkout GitHub repository
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           ref: main
+          fetch-depth: 0
 
-      - name: Setup Node
+      # Step 2: Install Node.js
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
 
+      # Step 3: Install Google Apps Script Clasp
       - name: Install Clasp
         run: npm install -g @google/clasp
 
-      - name: Configure Google Authentication
-        env:
-          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+      # Step 4: Configure Google Apps Script credentials
+      - name: Configure Clasp authentication
         run: |
-          printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
+          mkdir -p "$HOME"
+          echo '${{ secrets.CLASPRC_JSON }}' > "$HOME/.clasprc.json"
+          chmod 600 "$HOME/.clasprc.json"
 
-      - name: Pull latest Apps Script files
+      # Step 5: Verify Clasp authentication
+      - name: Verify Clasp
+        run: clasp login --status
+
+      # Step 6: Pull latest Apps Script files
+      - name: Pull Apps Script
         run: clasp pull
 
+      # Step 7: Check downloaded changes
+      - name: Check downloaded files
+        run: |
+          echo "Files changed after clasp pull:"
+          git status --short
+
+      # Step 8: Commit and push changes to GitHub
       - name: Commit Apps Script changes
         run: |
-          git config user.name "crawtrixtechnologies-tech"
-          git config user.email "crawtrixtechnologiesgmail.com"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           git add -A
+          git reset -- .clasprc.json
 
           if ! git diff --cached --quiet; then
-            git commit -m "Sync Apps Script changes [skip deploy]"
+            git commit -m "Sync Google Apps Script source"
             git push origin HEAD:main
+            echo "Apps Script changes successfully pushed to GitHub."
           else
-            echo "No Apps Script changes found."
+            echo "No Apps Script source changes detected."
           fi
