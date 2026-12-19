@@ -2,7 +2,8 @@
  * ============================================================
  *  SOCIETY QR CODE MEMBER LOOKUP - WITH LOGIN
  * ============================================================
- *  FLOW: Ashish
+ *  FLOW:Ashish
+ * // GITHUB_SYNC_TEST_18122026 ---1--1-1--2
  *   Scan QR -> /exec?id=PTS-1001 -> Login Page -> Login Success
  *   -> Dashboard shows Name, Phone, Vehicle No, Flat No
  *
